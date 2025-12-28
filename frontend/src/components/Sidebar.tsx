@@ -7,6 +7,8 @@ interface SidebarProps {
   selectedAgent: Agent | null;
   onSelectAgent: (agent: Agent) => void;
   onCreateConversation: () => void;
+  onCreateTeamChat?: () => void;
+  onCreateAgent?: () => void;
 }
 
 export const Sidebar = ({
@@ -15,6 +17,8 @@ export const Sidebar = ({
   selectedAgent,
   onSelectAgent,
   onCreateConversation,
+  onCreateTeamChat,
+  onCreateAgent,
 }: SidebarProps) => {
   const [isExpanded, setIsExpanded] = useState(true);
 
@@ -57,25 +61,45 @@ export const Sidebar = ({
           </div>
         )}
 
-        {/* New Chat Button */}
-        <div className="p-4">
+        {/* New Chat Buttons */}
+        <div className="p-4 space-y-2">
           <button
             onClick={onCreateConversation}
             disabled={!selectedAgent}
             className="w-full py-2 px-4 bg-primary-500 hover:bg-primary-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg font-medium transition-colors"
-            title={!selectedAgent ? 'Select an agent first' : 'New conversation'}
+            title={!selectedAgent ? 'Select an agent first' : 'New 1-on-1 chat'}
           >
-            {isExpanded ? '+ New Chat' : '+'}
+            {isExpanded ? '+ New 1-on-1 Chat' : '+'}
           </button>
+          {onCreateTeamChat && (
+            <button
+              onClick={onCreateTeamChat}
+              className="w-full py-2 px-4 bg-green-600 hover:bg-green-700 rounded-lg font-medium transition-colors"
+              title="Create team chat with multiple agents"
+            >
+              {isExpanded ? '👥 New Team Chat' : '👥'}
+            </button>
+          )}
         </div>
 
         {/* Agents List */}
         <div className="flex-1 overflow-y-auto scrollbar-thin">
           {isExpanded && (
             <div className="p-4">
-              <h3 className="text-sm font-semibold text-gray-400 mb-2">
-                AVAILABLE AGENTS
-              </h3>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-semibold text-gray-400">
+                  AVAILABLE AGENTS
+                </h3>
+                {onCreateAgent && (
+                  <button
+                    onClick={onCreateAgent}
+                    className="text-xs px-2 py-1 bg-purple-600 hover:bg-purple-700 rounded text-white font-medium transition-colors"
+                    title="Create your own agent"
+                  >
+                    + Create
+                  </button>
+                )}
+              </div>
               <div className="space-y-2">
                 {agents.map((agent) => (
                   <button

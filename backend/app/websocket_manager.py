@@ -70,6 +70,22 @@ class ConnectionManager:
         if conversation_key in self.active_connections:
             return len(self.active_connections[conversation_key])
         return 0
+    
+    async def send_agent_typing(self, conversation_id: UUID, agent_id: UUID, agent_name: str, is_typing: bool = True):
+        """Send agent typing indicator to conversation."""
+        await self.send_to_conversation(conversation_id, {
+            "type": "agent_typing",
+            "agent_id": str(agent_id),
+            "agent_name": agent_name,
+            "is_typing": is_typing
+        })
+    
+    async def send_team_message(self, conversation_id: UUID, message_data: dict):
+        """Send a new message to all team chat participants."""
+        await self.send_to_conversation(conversation_id, {
+            "type": "new_message",
+            **message_data
+        })
 
 
 # Global connection manager

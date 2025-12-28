@@ -4,6 +4,9 @@ import { Sidebar } from './components/Sidebar';
 import { ChatWindow } from './components/ChatWindow';
 import { ConversationList } from './components/ConversationList';
 import { SystemPromptModal } from './components/SystemPromptModal';
+import { CreateTeamChatModal } from './components/CreateTeamChatModal';
+import { TeamChatWindow } from './components/TeamChatWindow';
+import { CreateAgentModal } from './components/CreateAgentModal';
 import { useChatStore } from './store/chatStore';
 import { useWebSocket } from './hooks/useWebSocket';
 import {
@@ -14,6 +17,11 @@ import {
   getConversations,
   getConversationMessages,
   sendMessage,
+  createTeamChat,
+  sendTeamMessage,
+  getTeamMessages,
+  getTeamParticipants,
+  listTeamChats,
 } from './lib/api';
 import type { WSMessage, Agent, Conversation } from './types';
 
@@ -38,6 +46,13 @@ function App() {
 
   const [isInitialized, setIsInitialized] = useState(false);
   const [showSystemPromptModal, setShowSystemPromptModal] = useState(false);
+  const [showTeamChatModal, setShowTeamChatModal] = useState(false);
+  const [showCreateAgentModal, setShowCreateAgentModal] = useState(false);
+  const [activeTab, setActiveTab] = useState<'1-on-1' | 'team'>('1-on-1');
+  const [activeTeamChat, setActiveTeamChat] = useState<any>(null);
+  const [teamChatMessages, setTeamChatMessages] = useState<any[]>([]);
+  const [teamChatParticipants, setTeamChatParticipants] = useState<any>(null);
+  const [isSendingTeamMessage, setIsSendingTeamMessage] = useState(false);
   const loadedConversationId = useRef<string | null>(null);
 
   // Fetch agents
@@ -52,6 +67,14 @@ function App() {
     queryFn: () => getConversations({ participant_id: currentUser?.id }),
     enabled: !!currentUser,
   });
+
+  // Fetch team chats
+  const { data: teamChatsData } = useQuery({
+    queryKey: ['teamChats', currentUser?.id],
+    queryFn: () => listTeamChats(currentUser!.id),
+    enabled: !!currentUser,
+  });
+  const teamChats = teamChatsData?.team_chats || [];
 
   // Fetch messages for active conversation (only once per conversation)
   const { data: conversationMessages = [], isSuccess: messagesLoaded } = useQuery({
@@ -210,7 +233,9 @@ function App() {
   };
 
   const handleSelectConversation = (conversation: Conversation) => {
+    setActiveTab('1-on-1');
     setActiveConversation(conversation);
+    setActiveTeamChat(null);
   };
 
   const handleSendMessage = async (content: string) => {
@@ -226,6 +251,108 @@ function App() {
       });
     } catch (error) {
       console.error('Error sending message:', error);
+    }
+  };
+
+  // Team Chat handlers
+  const handleCreateTeamChat = () => {
+    setShowTeamChatModal(true);
+  };
+
+  const handleConfirmTeamChat = async (title: string, agentIds: string[]) => {
+    if (!currentUser) return;
+
+    try {
+      const result = await createTeamChat({
+        title,
+        agent_ids: agentIds,
+        user_id: currentUser.id,
+      });
+
+      setShowTeamChatModal(false);
+      
+      // Switch to team tab and the new team chat
+      setActiveTab('team');
+      setActiveTeamChat(result.conversation);
+      setTeamChatParticipants(result.participants);
+      setTeamChatMessages([]);
+      
+      // Close regular conversation
+      setActiveConversation(null);
+      
+      // Refresh team chats list
+      queryClient.invalidateQueries({ queryKey: ['teamChats'] });
+    } catch (error) {
+      console.error('Error creating team chat:', error);
+    }
+  };
+
+  const handleSelectTeamChat = async (teamChat: any) => {
+    setActiveTab('team');
+    setActiveTeamChat(teamChat);
+    setActiveConversation(null);
+    
+    try {
+      // Load messages and participants
+      const [messagesData, participantsData] = await Promise.all([
+        getTeamMessages(teamChat.id),
+        getTeamParticipants(teamChat.id),
+      ]);
+      
+      setTeamChatMessages(messagesData.messages || []);
+      setTeamChatParticipants(participantsData);
+    } catch (error) {
+      console.error('Error loading team chat:', error);
+    }
+  };
+
+  const handleSendTeamMessage = async (content: string) => {
+    if (!activeTeamChat || !currentUser) return;
+
+    setIsSendingTeamMessage(true);
+    try {
+      const result = await sendTeamMessage(activeTeamChat.id, {
+        content,
+        user_id: currentUser.id,
+      });
+
+      // Add user message immediately
+      if (result.user_message) {
+        setTeamChatMessages(prev => [...prev, {
+          id: result.user_message.id,
+          content: result.user_message.content,
+          sender: {
+            type: 'user',
+            name: currentUser.username,
+            id: currentUser.id,
+          },
+          created_at: result.user_message.created_at,
+        }]);
+      }
+
+      // Add agent responses
+      if (result.agent_responses) {
+        for (const agentResp of result.agent_responses) {
+          // Find agent info
+          const agent = teamChatParticipants?.agents.find((a: any) => a.id === agentResp.sender_id);
+          
+          setTeamChatMessages(prev => [...prev, {
+            id: agentResp.id,
+            content: agentResp.content,
+            sender: {
+              type: 'agent',
+              name: agent?.name || 'Agent',
+              id: agentResp.sender_id,
+              model: agent?.model,
+            },
+            created_at: agentResp.created_at,
+          }]);
+        }
+      }
+    } catch (error) {
+      console.error('Error sending team message:', error);
+    } finally {
+      setIsSendingTeamMessage(false);
     }
   };
 
@@ -249,31 +376,120 @@ function App() {
         selectedAgent={selectedAgent}
         onSelectAgent={handleSelectAgent}
         onCreateConversation={handleCreateConversation}
+        onCreateTeamChat={handleCreateTeamChat}
+        onCreateAgent={() => setShowCreateAgentModal(true)}
       />
 
       {/* Conversation List */}
-      <div className="w-80 border-r border-gray-200 bg-white">
-        <ConversationList
-          conversations={conversations}
-          activeConversationId={activeConversation?.id}
-          onSelectConversation={handleSelectConversation}
-        />
+      <div className="w-80 border-r border-gray-700 bg-gray-850">
+        <div className="h-full flex flex-col">
+          {/* Tabs */}
+          <div className="flex border-b border-gray-700 bg-gray-800">
+            <button
+              onClick={() => {
+                setActiveTab('1-on-1');
+                setActiveTeamChat(null);
+                setActiveConversation(null);
+              }}
+              className={`flex-1 px-4 py-3 text-sm font-medium ${
+                activeTab === '1-on-1'
+                  ? 'text-white border-b-2 border-primary-500'
+                  : 'text-gray-400 hover:text-gray-300'
+              }`}
+            >
+              1-on-1 Chats
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('team');
+                setActiveConversation(null);
+                setActiveTeamChat(null);
+              }}
+              className={`flex-1 px-4 py-3 text-sm font-medium ${
+                activeTab === 'team'
+                  ? 'text-white border-b-2 border-primary-500'
+                  : 'text-gray-400 hover:text-gray-300'
+              }`}
+            >
+              Team Chats
+            </button>
+          </div>
+
+          {/* List */}
+          <div className="flex-1 overflow-y-auto">
+            {activeTab === '1-on-1' ? (
+              <ConversationList
+                conversations={conversations.filter((c: any) => c.conversation_type === 'human_agent')}
+                activeConversationId={activeConversation?.id}
+                onSelectConversation={handleSelectConversation}
+              />
+            ) : (
+              <div className="p-2">
+                {teamChats.map((chat: any) => (
+                  <button
+                    key={chat.id}
+                    onClick={() => handleSelectTeamChat(chat)}
+                    className={`w-full p-3 rounded-lg text-left mb-2 transition-colors ${
+                      activeTeamChat?.id === chat.id
+                        ? 'bg-primary-600'
+                        : 'bg-gray-800 hover:bg-gray-700'
+                    }`}
+                  >
+                    <div className="font-medium text-white">{chat.title}</div>
+                    <div className="text-xs text-gray-400 mt-1">
+                      {chat.participants.agents.length} agents
+                    </div>
+                  </button>
+                ))}
+                {teamChats.length === 0 && (
+                  <div className="text-center text-gray-400 mt-8 p-4">
+                    <p className="text-sm">No team chats yet</p>
+                    <p className="text-xs mt-2">Create one to get started!</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Main Chat Area */}
-      <ChatWindow
-        messages={messages}
-        onSendMessage={handleSendMessage}
-        isTyping={isTyping}
-        streamingMessage={streamingMessage}
-      />
+      {activeTeamChat ? (
+        <TeamChatWindow
+          conversationId={activeTeamChat.id}
+          conversationTitle={activeTeamChat.title}
+          messages={teamChatMessages}
+          participants={teamChatParticipants || { user: null, agents: [] }}
+          onSendMessage={handleSendTeamMessage}
+          isSending={isSendingTeamMessage}
+        />
+      ) : (
+        <ChatWindow
+          messages={messages}
+          onSendMessage={handleSendMessage}
+          isTyping={isTyping}
+          streamingMessage={streamingMessage}
+        />
+      )}
 
-      {/* System Prompt Modal */}
+      {/* Modals */}
       <SystemPromptModal
         isOpen={showSystemPromptModal}
         agent={selectedAgent}
         onConfirm={handleConfirmSystemPrompt}
         onCancel={() => setShowSystemPromptModal(false)}
+      />
+
+      <CreateTeamChatModal
+        isOpen={showTeamChatModal}
+        agents={agents}
+        onConfirm={handleConfirmTeamChat}
+        onCancel={() => setShowTeamChatModal(false)}
+      />
+
+      <CreateAgentModal
+        isOpen={showCreateAgentModal}
+        onClose={() => setShowCreateAgentModal(false)}
       />
     </div>
   );

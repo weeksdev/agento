@@ -87,7 +87,7 @@ class ParticipantInfo(BaseModel):
 
 class ConversationBase(BaseModel):
     title: Optional[str] = None
-    conversation_type: str = Field(default="human_agent", pattern="^(human_agent|agent_agent|multi_party)$")
+    conversation_type: str = Field(default="human_agent", pattern="^(human_agent|agent_agent|multi_party|team_chat)$")
     system_prompt: Optional[str] = None
 
 
@@ -158,4 +158,24 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     message: MessageResponse
     ai_response: Optional[MessageResponse] = None
+
+
+# ============= Team Chat Schemas =============
+
+class TeamChatCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
+    agent_ids: List[UUID] = Field(..., min_length=1, description="List of agent IDs to add to the team")
+    user_id: UUID
+
+
+class TeamChatMessageRequest(BaseModel):
+    content: str
+    user_id: UUID
+
+
+class TeamChatResponse(BaseModel):
+    conversation: ConversationResponse
+    participants: List[Dict[str, Any]]
+    user_message: MessageResponse
+    agent_responses: List[MessageResponse]
 

@@ -49,7 +49,7 @@ class Conversation(Base):
     
     __table_args__ = (
         CheckConstraint(
-            "conversation_type IN ('human_agent', 'agent_agent', 'multi_party')",
+            "conversation_type IN ('human_agent', 'agent_agent', 'multi_party', 'team_chat')",
             name="check_conversation_type"
         ),
     )
