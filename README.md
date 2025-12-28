@@ -15,11 +15,13 @@ A full-stack platform for human-agent and agent-agent communication with support
 
 - 💬 **Human-to-Agent Chat** - Interactive conversations with AI agents
 - 🤖 **Agent-to-Agent Communication** - Agents can communicate with each other
+- 👥 **Team Chat** - Collaborate with multiple agents using @mentions
+- 🎨 **Custom Agent Creator** - Design your own AI agents with unique personalities
 - 🔄 **Real-time Updates** - WebSocket-based live chat updates
 - 🎯 **Multi-Provider Support** - OpenAI, Anthropic, Claude, or local models via Ollama
 - 🛠️ **Extensible Tools** - Easy to add custom function calling capabilities
 - 📊 **Conversation History** - Persistent message storage
-- 🎨 **Modern UI** - Beautiful React + Tailwind interface
+- 🖥️ **Modern UI** - Beautiful React + Tailwind interface
 
 ## Tech Stack
 
