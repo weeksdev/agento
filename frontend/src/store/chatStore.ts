@@ -8,6 +8,7 @@ interface ChatState {
   messages: Message[];
   streamingMessage: string;
   isTyping: boolean;
+  notice: string | null;
   
   setCurrentUser: (user: User | null) => void;
   setSelectedAgent: (agent: Agent | null) => void;
@@ -17,6 +18,7 @@ interface ChatState {
   appendStreamingToken: (token: string) => void;
   completeStreamingMessage: () => void;
   setIsTyping: (isTyping: boolean) => void;
+  setNotice: (notice: string | null) => void;
   clearMessages: () => void;
 }
 
@@ -27,13 +29,14 @@ export const useChatStore = create<ChatState>((set) => ({
   messages: [],
   streamingMessage: '',
   isTyping: false,
+  notice: null,
 
   setCurrentUser: (user) => set({ currentUser: user }),
   
   setSelectedAgent: (agent) => set({ selectedAgent: agent }),
   
   setActiveConversation: (conversation) =>
-    set({ activeConversation: conversation, messages: [], streamingMessage: '' }),
+    set({ activeConversation: conversation, messages: [], streamingMessage: '', notice: null }),
   
   setMessages: (messages) => set({ messages }),
   
@@ -51,7 +54,9 @@ export const useChatStore = create<ChatState>((set) => ({
     set({ streamingMessage: '' }),
   
   setIsTyping: (isTyping) => set({ isTyping }),
+
+  setNotice: (notice) => set({ notice }),
   
-  clearMessages: () => set({ messages: [], streamingMessage: '' }),
+  clearMessages: () => set({ messages: [], streamingMessage: '', notice: null }),
 }));
 

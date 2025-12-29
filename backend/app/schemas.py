@@ -179,3 +179,83 @@ class TeamChatResponse(BaseModel):
     user_message: MessageResponse
     agent_responses: List[MessageResponse]
 
+
+# ============= Tool Execution Schemas =============
+
+class ToolExecutionCreate(BaseModel):
+    agent_id: UUID
+    conversation_id: Optional[UUID] = None
+    tool_name: str
+    toolset_name: Optional[str] = None
+    arguments: Dict[str, Any]
+
+
+class ToolExecutionResponse(BaseModel):
+    id: UUID
+    agent_id: UUID
+    conversation_id: Optional[UUID]
+    tool_name: str
+    toolset_name: Optional[str]
+    arguments: Dict[str, Any]
+    result: Optional[Dict[str, Any]]
+    status: str
+    error_message: Optional[str]
+    execution_time_ms: Optional[int]
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+# ============= Agent Memory Schemas =============
+
+class AgentMemoryCreate(BaseModel):
+    content: str
+    tags: Optional[List[str]] = None
+    importance: int = Field(default=5, ge=1, le=10)
+
+
+class AgentMemoryResponse(BaseModel):
+    id: UUID
+    agent_id: UUID
+    content: str
+    tags: Optional[List[str]]
+    importance: int
+    accessed_count: int
+    last_accessed: Optional[datetime]
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class AgentMemorySearch(BaseModel):
+    query: Optional[str] = None
+    tags: Optional[List[str]] = None
+    min_importance: Optional[int] = Field(None, ge=1, le=10)
+    limit: int = Field(default=10, ge=1, le=100)
+
+
+# ============= Tool Configuration Schemas =============
+
+class ToolsetInfo(BaseModel):
+    name: str
+    description: str
+    tool_count: int
+    tools: List[Dict[str, Any]]
+
+
+class AgentToolConfig(BaseModel):
+    enabled_toolsets: List[str] = Field(default_factory=list)
+    tool_permissions: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+    requires_approval: List[str] = Field(default_factory=list)
+    max_tool_calls_per_message: int = Field(default=10, ge=1, le=50)
+
+
+class AgentToolConfigUpdate(BaseModel):
+    enabled_toolsets: Optional[List[str]] = None
+    tool_permissions: Optional[Dict[str, Dict[str, Any]]] = None
+    requires_approval: Optional[List[str]] = None
+    max_tool_calls_per_message: Optional[int] = Field(None, ge=1, le=50)
+

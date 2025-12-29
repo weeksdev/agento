@@ -44,3 +44,4 @@ export const MessageBubble = ({ message, isStreaming, streamingContent }: Messag
   );
 };
 
+

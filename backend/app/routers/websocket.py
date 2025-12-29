@@ -43,3 +43,4 @@ async def websocket_endpoint(
         print(f"WebSocket error: {e}")
         manager.disconnect(websocket, conversation_id)
 
+

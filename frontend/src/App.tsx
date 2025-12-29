@@ -34,6 +34,7 @@ function App() {
     messages,
     streamingMessage,
     isTyping,
+    notice,
     setCurrentUser,
     setSelectedAgent,
     setActiveConversation,
@@ -42,6 +43,7 @@ function App() {
     appendStreamingToken,
     completeStreamingMessage,
     setIsTyping,
+    setNotice,
   } = useChatStore();
 
   const [isInitialized, setIsInitialized] = useState(false);
@@ -138,6 +140,12 @@ function App() {
         case 'typing':
           setIsTyping(message.is_typing || false);
           break;
+
+        case 'notice':
+          if (message.content) {
+            setNotice(message.content);
+          }
+          break;
       }
     },
     [
@@ -146,6 +154,7 @@ function App() {
       appendStreamingToken,
       completeStreamingMessage,
       setIsTyping,
+      setNotice,
     ]
   );
 
@@ -381,10 +390,10 @@ function App() {
       />
 
       {/* Conversation List */}
-      <div className="w-80 border-r border-gray-700 bg-gray-850">
+      <div className="w-80 border-r border-gray-200 bg-white">
         <div className="h-full flex flex-col">
           {/* Tabs */}
-          <div className="flex border-b border-gray-700 bg-gray-800">
+          <div className="flex border-b border-gray-200 bg-white">
             <button
               onClick={() => {
                 setActiveTab('1-on-1');
@@ -393,8 +402,8 @@ function App() {
               }}
               className={`flex-1 px-4 py-3 text-sm font-medium ${
                 activeTab === '1-on-1'
-                  ? 'text-white border-b-2 border-primary-500'
-                  : 'text-gray-400 hover:text-gray-300'
+                  ? 'text-gray-900 border-b-2 border-primary-500'
+                  : 'text-gray-500 hover:text-gray-700'
               }`}
             >
               1-on-1 Chats
@@ -407,8 +416,8 @@ function App() {
               }}
               className={`flex-1 px-4 py-3 text-sm font-medium ${
                 activeTab === 'team'
-                  ? 'text-white border-b-2 border-primary-500'
-                  : 'text-gray-400 hover:text-gray-300'
+                  ? 'text-gray-900 border-b-2 border-primary-500'
+                  : 'text-gray-500 hover:text-gray-700'
               }`}
             >
               Team Chats
@@ -416,7 +425,7 @@ function App() {
           </div>
 
           {/* List */}
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto scrollbar-thin">
             {activeTab === '1-on-1' ? (
               <ConversationList
                 conversations={conversations.filter((c: any) => c.conversation_type === 'human_agent')}
@@ -424,30 +433,44 @@ function App() {
                 onSelectConversation={handleSelectConversation}
               />
             ) : (
-              <div className="p-2">
-                {teamChats.map((chat: any) => (
-                  <button
-                    key={chat.id}
-                    onClick={() => handleSelectTeamChat(chat)}
-                    className={`w-full p-3 rounded-lg text-left mb-2 transition-colors ${
-                      activeTeamChat?.id === chat.id
-                        ? 'bg-primary-600'
-                        : 'bg-gray-800 hover:bg-gray-700'
-                    }`}
-                  >
-                    <div className="font-medium text-white">{chat.title}</div>
-                    <div className="text-xs text-gray-400 mt-1">
-                      {chat.participants.agents.length} agents
-                    </div>
-                  </button>
-                ))}
-                {teamChats.length === 0 && (
-                  <div className="text-center text-gray-400 mt-8 p-4">
-                    <p className="text-sm">No team chats yet</p>
-                    <p className="text-xs mt-2">Create one to get started!</p>
+              <>
+                <div className="p-4 border-b border-gray-200 bg-white">
+                  <h2 className="text-lg font-semibold text-gray-900">Team Chats</h2>
+                </div>
+                {teamChats.length === 0 ? (
+                  <div className="p-4 text-center text-gray-500">
+                    <p>No team chats yet</p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-200">
+                    {teamChats.map((chat: any) => (
+                      <button
+                        key={chat.id}
+                        onClick={() => handleSelectTeamChat(chat)}
+                        className={`w-full p-4 text-left hover:bg-gray-50 transition-colors ${
+                          activeTeamChat?.id === chat.id
+                            ? 'bg-primary-50 border-l-4 border-primary-500'
+                            : ''
+                        }`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="text-2xl">👥</div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between mb-1">
+                              <h3 className="font-medium text-gray-900 truncate">
+                                {chat.title}
+                              </h3>
+                            </div>
+                            <p className="text-sm text-gray-500">
+                              {chat.participants.agents.length} agent{chat.participants.agents.length !== 1 ? 's' : ''}
+                            </p>
+                          </div>
+                        </div>
+                      </button>
+                    ))}
                   </div>
                 )}
-              </div>
+              </>
             )}
           </div>
         </div>
@@ -469,6 +492,7 @@ function App() {
           onSendMessage={handleSendMessage}
           isTyping={isTyping}
           streamingMessage={streamingMessage}
+          notice={notice || undefined}
         />
       )}
 
@@ -496,4 +520,3 @@ function App() {
 }
 
 export default App;
-

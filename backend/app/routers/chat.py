@@ -3,7 +3,7 @@ from typing import List
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from app import schemas
+from app import schemas, models
 from app.database import get_db
 from app.services.conversation_service import ConversationService
 from app.llm.client import llm_client
@@ -102,7 +102,23 @@ async def send_message(
     )
     
     try:
-        if request.stream:
+        # Check if agent has tools enabled
+        has_tools = agent and agent.config and agent.config.get("enabled_toolsets")
+        stream_disabled_notice = None
+        if request.stream and has_tools:
+            stream_disabled_notice = (
+                "Streaming disabled: tools are enabled for this agent."
+            )
+            await manager.send_to_conversation(
+                request.conversation_id,
+                {
+                    "type": "notice",
+                    "notice_type": "streaming_disabled",
+                    "content": stream_disabled_notice,
+                },
+            )
+        
+        if request.stream and not has_tools:
             # Stream response
             full_response = ""
             async for token in llm_client.stream_chat(
@@ -134,13 +150,33 @@ async def send_message(
             response_content = full_response
         else:
             # Non-streaming response
-            response = await llm_client.chat(
-                messages=history,
-                model=model,
-                stream=False,
-                temperature=0.7
-            )
-            response_content = response.choices[0].message.content
+            if has_tools:
+                # Use chat_with_tools for agents with tools enabled
+                result = await llm_client.chat_with_tools(
+                    messages=history,
+                    agent_id=agent.id,
+                    agent_config=agent.config,
+                    model=model,
+                    temperature=0.7
+                )
+                response_content = result["content"]
+                
+                # If there were tool executions, append them to the response
+                if result.get("tool_executions"):
+                    tool_summary = "\n\n[Tool Executions: " + ", ".join(
+                        f"{te['tool_name']}()" for te in result["tool_executions"]
+                    ) + "]"
+                    response_content += tool_summary
+            else:
+                # Regular chat without tools
+                response = await llm_client.chat(
+                    messages=history,
+                    model=model,
+                    stream=False,
+                    temperature=0.7
+                )
+                response_content = response.choices[0].message.content
+
         
         # Save AI response
         ai_message = ConversationService.add_message(
@@ -193,4 +229,3 @@ async def send_message(
 
 # Import models for the route above
 from app import models
-

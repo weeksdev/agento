@@ -40,3 +40,4 @@ class UserService:
         """Get list of all users."""
         return db.query(models.User).offset(offset).limit(limit).all()
 
+

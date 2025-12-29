@@ -109,3 +109,48 @@ class Message(Base):
     # Relationships
     conversation = relationship("Conversation", back_populates="messages")
 
+
+class ToolExecution(Base):
+    """Tool execution log model."""
+    __tablename__ = "tool_executions"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    agent_id = Column(UUID(as_uuid=True), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    conversation_id = Column(UUID(as_uuid=True), ForeignKey("conversations.id", ondelete="CASCADE"), nullable=True)
+    tool_name = Column(String(100), nullable=False)
+    toolset_name = Column(String(100), nullable=True)
+    arguments = Column(JSON, nullable=False)
+    result = Column(JSON, nullable=True)
+    status = Column(String(20), nullable=False)  # 'success', 'error', 'pending_approval'
+    error_message = Column(Text, nullable=True)
+    execution_time_ms = Column(String(20), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('success', 'error', 'pending_approval')",
+            name="check_tool_execution_status"
+        ),
+        Index("idx_agent_tool_created", "agent_id", "tool_name", "created_at"),
+    )
+
+
+class AgentMemory(Base):
+    """Agent memory storage model."""
+    __tablename__ = "agent_memories"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    agent_id = Column(UUID(as_uuid=True), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    content = Column(Text, nullable=False)
+    tags = Column(JSON, nullable=True)  # Array of tags
+    importance = Column(String(10), default=5, nullable=False)  # 1-10 scale
+    accessed_count = Column(String(10), default=0, nullable=False)
+    last_accessed = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    
+    __table_args__ = (
+        Index("idx_agent_memory_created", "agent_id", "created_at"),
+        Index("idx_agent_memory_importance", "agent_id", "importance"),
+    )
+

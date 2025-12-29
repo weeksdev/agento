@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import init_db
-from app.routers import chat, conversations, agents, users, websocket, llm, team_chat
+from app.routers import chat, conversations, agents, users, websocket, llm, team_chat, tools
 
 # Create FastAPI app
 app = FastAPI(
@@ -29,14 +29,25 @@ app.include_router(users.router)
 app.include_router(websocket.router)
 app.include_router(llm.router)
 app.include_router(team_chat.router)
+app.include_router(tools.router)
 
 
 @app.on_event("startup")
 async def startup_event():
-    """Initialize database on startup."""
+    """Initialize database and tools on startup."""
     print("Initializing database...")
     init_db()
     print("Database initialized!")
+    
+    # Initialize toolsets
+    print("Initializing toolsets...")
+    from app.llm import tools as tools_module  # Import to trigger registration
+    from app.llm.tools.registry import tool_registry
+    registered_toolsets = tool_registry.get_all_toolsets()
+    print(f"Registered {len(registered_toolsets)} toolsets:")
+    for name, toolset in registered_toolsets.items():
+        print(f"  - {toolset.name}: {len(toolset.get_tools())} tools")
+    print("Toolsets initialized!")
 
 
 @app.get("/")

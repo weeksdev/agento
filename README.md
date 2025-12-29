@@ -17,6 +17,7 @@ A full-stack platform for human-agent and agent-agent communication with support
 - 🤖 **Agent-to-Agent Communication** - Agents can communicate with each other
 - 👥 **Team Chat** - Collaborate with multiple agents using @mentions
 - 🎨 **Custom Agent Creator** - Design your own AI agents with unique personalities
+- 🏗️ **Predesigned Agent Teams** - Ready-to-use agents for software development (Planner, Code_Monkey, Tester, Comedian)
 - 🔄 **Real-time Updates** - WebSocket-based live chat updates
 - 🎯 **Multi-Provider Support** - OpenAI, Anthropic, Claude, or local models via Ollama
 - 🛠️ **Extensible Tools** - Easy to add custom function calling capabilities
@@ -126,6 +127,37 @@ The frontend will be available at: http://localhost:5173
 2. **Select an agent** from the sidebar (you'll need to create one first)
 3. **Click "New Chat"** to start a conversation
 4. **Type your message** and press Enter
+
+### 🏗️ Using Predesigned Agent Teams
+
+We've created specialized agents for software development collaboration! Create them with:
+
+```bash
+cd scripts
+python create_dev_team_agents.py
+```
+
+This creates:
+- **🏗️ Planner** - Strategic architect & project manager (with memory, data, time tools)
+- **💻 Code_Monkey** - Implementation engineer (with filesystem, data, memory, web tools)
+- **🧪 Tester** - QA specialist (with filesystem, system, data, memory, web tools)
+- **🎭 Comedian** - Team morale booster (pure conversation)
+- **🎓 Professor** - Analytical expert (with memory, data, web tools)
+- **🎉 Buddy** - Enthusiastic cheerleader (pure conversation)
+
+**Example Development Flow:**
+```
+1. User: "Build a login system"
+2. Planner: Analyzes → Creates architecture → Assigns tasks
+3. Code_Monkey: Implements code → Creates files
+4. Tester: Reviews code → Runs tests → Reports issues
+5. Comedian: Keeps morale high! 🎉
+```
+
+**Quick References:**
+- 📘 [Predesigned Agents Guide](PREDESIGNED_AGENTS.md) - Complete documentation
+- 📋 [Quick Reference Card](QUICK_REFERENCE_AGENTS.md) - Cheat sheet
+- 👥 [Team Chat Guide](TEAM_CHAT_QUICKSTART.md) - Using multiple agents
 
 ### Creating Your First Agent
 
@@ -405,7 +437,15 @@ Contributions welcome! Please read the specification document first.
 
 ## Support
 
-- 📖 [Full Specification](documentation/SPECIFICATION.md)
+### Documentation
+- 📖 [Full Specification](documentation/SPECIFICATION.md) - Technical details
+- 🏗️ [Predesigned Agents Guide](PREDESIGNED_AGENTS.md) - Agent templates & usage
+- 📋 [Quick Reference Card](QUICK_REFERENCE_AGENTS.md) - Cheat sheet
+- 👥 [Team Chat Quickstart](TEAM_CHAT_QUICKSTART.md) - Multi-agent collaboration
+- 🛠️ [Toolset Guide](documentation/TOOLSET_USAGE_GUIDE.md) - Available tools
+- 🎯 [Agent Creator Guide](AGENT_CREATOR_GUIDE.md) - Creating custom agents
+
+### Issues & Questions
 - 🐛 Issues: Create a GitHub issue
 - 💬 Questions: Open a discussion
 

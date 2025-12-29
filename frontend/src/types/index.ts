@@ -57,7 +57,7 @@ export interface ChatRequest {
 }
 
 export interface WSMessage {
-  type: 'message' | 'typing' | 'stream' | 'ack';
+  type: 'message' | 'typing' | 'stream' | 'ack' | 'notice';
   message_id?: string;
   sender_type?: string;
   sender_id?: string;
@@ -69,5 +69,5 @@ export interface WSMessage {
   token?: string;
   is_typing?: boolean;
   status?: string;
+  notice_type?: string;
 }
-

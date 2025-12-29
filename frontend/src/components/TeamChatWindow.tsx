@@ -134,7 +134,7 @@ export const TeamChatWindow = ({
     return parts.map((part, i) => {
       if (part.startsWith('@')) {
         return (
-          <span key={i} className="text-primary-400 font-medium">
+          <span key={i} className="text-primary-600 font-medium">
             {part}
           </span>
         );
@@ -160,22 +160,22 @@ export const TeamChatWindow = ({
   const suggestions = showMentionSuggestions ? getMentionSuggestions() : [];
 
   return (
-    <div className="flex flex-col h-full bg-gray-900">
+    <div className="flex-1 flex flex-col h-full">
       {/* Header */}
-      <div className="border-b border-gray-700 px-6 py-4">
+      <div className="bg-white border-b border-gray-200 px-6 py-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-semibold text-white">{conversationTitle}</h2>
-            <p className="text-sm text-gray-400 mt-1">
+            <h2 className="text-lg font-semibold text-gray-900">{conversationTitle}</h2>
+            <p className="text-sm text-gray-500">
               Team Chat • {participants.agents.length} agent{participants.agents.length !== 1 ? 's' : ''}
             </p>
           </div>
           <button
             onClick={() => setShowParticipants(!showParticipants)}
-            className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
+            className="flex items-center gap-2 px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
           >
-            <Users className="w-5 h-5 text-gray-400" />
-            <span className="text-sm text-gray-300">
+            <Users className="w-5 h-5 text-gray-600" />
+            <span className="text-sm text-gray-700">
               {showParticipants ? 'Hide' : 'Show'} Team
             </span>
           </button>
@@ -186,23 +186,25 @@ export const TeamChatWindow = ({
         {/* Messages Area */}
         <div className="flex-1 flex flex-col">
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          <div className="flex-1 overflow-y-auto px-6 py-4 bg-gray-50 scrollbar-thin">
             {messages.length === 0 ? (
-              <div className="text-center text-gray-400 mt-8">
-                <Users className="w-16 h-16 mx-auto mb-4 text-gray-600" />
-                <p className="text-lg font-medium">Welcome to your Team Chat!</p>
-                <p className="text-sm mt-2">
-                  Use @mentions to talk to specific agents
-                </p>
-                <div className="mt-4 text-sm text-gray-500">
-                  Example: "@CodeLlama can you help me with this function?"
+              <div className="flex items-center justify-center h-full">
+                <div className="text-center text-gray-500">
+                  <Users className="w-16 h-16 mx-auto mb-4 text-gray-400" />
+                  <p className="text-lg font-medium">Welcome to your Team Chat!</p>
+                  <p className="text-sm mt-2">
+                    Use @mentions to talk to specific agents
+                  </p>
+                  <div className="mt-4 text-sm text-gray-400">
+                    Example: "@CodeLlama can you help me with this function?"
+                  </div>
                 </div>
               </div>
             ) : (
               messages.map((message) => (
                 <div
                   key={message.id}
-                  className={`flex gap-3 ${
+                  className={`flex gap-3 mb-4 ${
                     message.sender.type === 'user' ? 'justify-end' : 'justify-start'
                   }`}
                 >
@@ -214,15 +216,15 @@ export const TeamChatWindow = ({
                     </div>
                   )}
                   <div
-                    className={`max-w-[70%] rounded-lg px-4 py-3 ${
+                    className={`max-w-[70%] rounded-lg px-4 py-2 ${
                       message.sender.type === 'user'
-                        ? 'bg-primary-600 text-white'
-                        : 'bg-gray-800 text-gray-100'
+                        ? 'bg-primary-500 text-white'
+                        : 'bg-white border border-gray-200 text-gray-900'
                     }`}
                   >
                     {message.sender.type === 'agent' && (
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="font-semibold text-sm">
+                        <span className="font-semibold text-sm text-gray-900">
                           @{message.sender.name}
                         </span>
                         {message.sender.model && (
@@ -232,10 +234,12 @@ export const TeamChatWindow = ({
                         )}
                       </div>
                     )}
-                    <div className="whitespace-pre-wrap break-words">
+                    <div className="text-sm whitespace-pre-wrap break-words">
                       {formatMessageContent(message.content)}
                     </div>
-                    <div className="text-xs opacity-70 mt-2">
+                    <div className={`text-xs mt-1 ${
+                      message.sender.type === 'user' ? 'text-primary-100' : 'text-gray-500'
+                    }`}>
                       {new Date(message.created_at).toLocaleTimeString()}
                     </div>
                   </div>
@@ -248,12 +252,12 @@ export const TeamChatWindow = ({
               ))
             )}
             {isSending && (
-              <div className="flex gap-3 justify-start">
-                <div className="w-8 h-8 rounded-full bg-gray-600 flex items-center justify-center">
-                  <div className="animate-pulse text-white">...</div>
+              <div className="flex gap-3 justify-start mb-4">
+                <div className="w-8 h-8 rounded-full bg-gray-300 flex items-center justify-center">
+                  <div className="animate-pulse text-gray-600">...</div>
                 </div>
-                <div className="bg-gray-800 rounded-lg px-4 py-3">
-                  <div className="text-gray-400 text-sm">Agent is thinking...</div>
+                <div className="bg-white border border-gray-200 rounded-lg px-4 py-2">
+                  <div className="text-gray-500 text-sm">Agent is thinking...</div>
                 </div>
               </div>
             )}
@@ -261,26 +265,26 @@ export const TeamChatWindow = ({
           </div>
 
           {/* Input Area */}
-          <div className="border-t border-gray-700 p-4 relative">
+          <div className="border-t border-gray-200 bg-white p-4 relative">
             {/* Mention Suggestions */}
             {showMentionSuggestions && suggestions.length > 0 && (
-              <div className="absolute bottom-full left-4 right-4 mb-2 bg-gray-800 border border-gray-700 rounded-lg shadow-lg overflow-hidden max-h-48 overflow-y-auto">
+              <div className="absolute bottom-full left-4 right-4 mb-2 bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden max-h-48 overflow-y-auto">
                 {suggestions.map((suggestion, index) => (
                   <button
                     key={index}
                     onClick={() => insertMention(suggestion.name)}
-                    className="w-full px-4 py-2 text-left hover:bg-gray-700 transition-colors"
+                    className="w-full px-4 py-2 text-left hover:bg-gray-50 transition-colors"
                   >
-                    <div className="font-medium text-white">@{suggestion.name}</div>
+                    <div className="font-medium text-gray-900">@{suggestion.name}</div>
                     {suggestion.type === 'agent' && suggestion.model && (
-                      <div className="text-xs text-gray-400">{suggestion.model}</div>
+                      <div className="text-xs text-gray-500">{suggestion.model}</div>
                     )}
                   </button>
                 ))}
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="flex gap-3">
+            <form onSubmit={handleSubmit} className="flex gap-2">
               <textarea
                 ref={inputRef}
                 value={inputValue}
@@ -288,37 +292,41 @@ export const TeamChatWindow = ({
                 onKeyDown={handleKeyDown}
                 placeholder="Type @ to mention an agent..."
                 rows={1}
-                className="flex-1 bg-gray-800 text-white rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none max-h-32 overflow-y-auto"
+                className="flex-1 resize-none rounded-lg border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+                style={{
+                  minHeight: '42px',
+                  maxHeight: '120px',
+                }}
                 disabled={isSending}
               />
               <button
                 type="submit"
                 disabled={!inputValue.trim() || isSending}
-                className="bg-primary-600 hover:bg-primary-700 disabled:bg-gray-700 disabled:cursor-not-allowed text-white rounded-lg px-4 py-3 transition-colors"
+                className="px-6 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors font-medium"
               >
                 <Send className="w-5 h-5" />
               </button>
             </form>
             <div className="text-xs text-gray-500 mt-2">
-              Use @AgentName to mention agents • Shift+Enter for new line
+              Use @AgentName to mention agents • Press Enter to send, Shift+Enter for new line
             </div>
           </div>
         </div>
 
         {/* Participants Sidebar */}
         {showParticipants && (
-          <div className="w-64 border-l border-gray-700 bg-gray-850 p-4">
-            <h3 className="text-lg font-semibold text-white mb-4">Team Members</h3>
+          <div className="w-64 border-l border-gray-200 bg-white p-4">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Team Members</h3>
             
             {participants.user && (
               <div className="mb-4">
-                <div className="text-xs font-semibold text-gray-400 mb-2">USER</div>
-                <div className="flex items-center gap-2 p-2 bg-gray-800 rounded-lg">
+                <div className="text-xs font-semibold text-gray-500 mb-2">USER</div>
+                <div className="flex items-center gap-2 p-2 bg-gray-50 border border-gray-200 rounded-lg">
                   <div className="w-8 h-8 rounded-full bg-primary-500 flex items-center justify-center text-white font-bold text-sm">
                     {participants.user.username?.[0].toUpperCase() || 'U'}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-white text-sm truncate">
+                    <div className="text-gray-900 text-sm truncate">
                       @{participants.user.username || 'user'}
                     </div>
                   </div>
@@ -327,14 +335,14 @@ export const TeamChatWindow = ({
             )}
 
             <div>
-              <div className="text-xs font-semibold text-gray-400 mb-2">
+              <div className="text-xs font-semibold text-gray-500 mb-2">
                 AGENTS ({participants.agents.length})
               </div>
               <div className="space-y-2">
                 {participants.agents.map((agent) => (
                   <div
                     key={agent.id}
-                    className="flex items-start gap-2 p-2 bg-gray-800 rounded-lg"
+                    className="flex items-start gap-2 p-2 bg-gray-50 border border-gray-200 rounded-lg"
                   >
                     <div
                       className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${getAgentColor(agent.id)}`}
@@ -342,10 +350,10 @@ export const TeamChatWindow = ({
                       {agent.name?.[0] || 'A'}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-white text-sm truncate">
+                      <div className="text-gray-900 text-sm truncate">
                         @{agent.name}
                       </div>
-                      <div className="text-xs text-gray-400 truncate">
+                      <div className="text-xs text-gray-500 truncate">
                         {agent.model}
                       </div>
                     </div>

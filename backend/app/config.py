@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     DEFAULT_MODEL: str = "ollama/llama2"
     OPENAI_API_KEY: str = ""
     ANTHROPIC_API_KEY: str = ""
+    GEMINI_API_KEY: str = ""
     
     # Available Models (verified from ollama.com/library)
     AVAILABLE_MODELS: List[str] = [
@@ -30,6 +31,8 @@ class Settings(BaseSettings):
         "claude-3-opus-20240229",
         "claude-3-sonnet-20240229",
         "claude-3-5-sonnet-20241022",
+        "gemini/gemini-1.5-flash",   # Google Gemini 1.5 Flash (cheapest, free tier available)
+        "gemini/gemini-1.5-pro",     # Google Gemini 1.5 Pro
     ]
     
     # Server

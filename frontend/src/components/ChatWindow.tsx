@@ -9,6 +9,7 @@ interface ChatWindowProps {
   onSendMessage: (content: string) => void;
   isTyping?: boolean;
   streamingMessage?: string;
+  notice?: string;
 }
 
 export const ChatWindow = ({
@@ -16,6 +17,7 @@ export const ChatWindow = ({
   onSendMessage,
   isTyping = false,
   streamingMessage = '',
+  notice,
 }: ChatWindowProps) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { activeConversation, selectedAgent } = useChatStore();
@@ -70,6 +72,11 @@ export const ChatWindow = ({
             </span>
           </div>
         </div>
+        {notice && (
+          <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {notice}
+          </div>
+        )}
       </div>
 
       {/* Messages */}
@@ -118,4 +125,3 @@ export const ChatWindow = ({
     </div>
   );
 };
-
