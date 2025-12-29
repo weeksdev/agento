@@ -55,6 +55,8 @@ function App() {
   const [teamChatMessages, setTeamChatMessages] = useState<any[]>([]);
   const [teamChatParticipants, setTeamChatParticipants] = useState<any>(null);
   const [isSendingTeamMessage, setIsSendingTeamMessage] = useState(false);
+  const [workingAgents, setWorkingAgents] = useState<Array<{id: string, name: string}>>([]);
+  const [acknowledgments, setAcknowledgments] = useState<Array<{id: string, name: string}>>([]);
   const loadedConversationId = useRef<string | null>(null);
 
   // Fetch agents
@@ -318,25 +320,78 @@ function App() {
   const handleSendTeamMessage = async (content: string) => {
     if (!activeTeamChat || !currentUser) return;
 
-    setIsSendingTeamMessage(true);
+    // Extract mentions from content to show working agents immediately
+    const mentionMatches = content.match(/@([\w\-]+)/g);
+    const mentions = mentionMatches ? mentionMatches.map(m => m.substring(1)) : [];
+    
+    // Add user message optimistically (show immediately)
+    const tempId = `temp-${Date.now()}`;
+    const optimisticMessage = {
+      id: tempId,
+      content: content,
+      sender: {
+        type: 'user' as const,
+        name: currentUser.username,
+        id: currentUser.id,
+      },
+      created_at: new Date().toISOString(),
+    };
+    setTeamChatMessages(prev => [...prev, optimisticMessage]);
+
+    // Determine which agents will respond based on mentions
+    let mentionedAgents: Array<{id: string, name: string}> = [];
+    if (mentions.length > 0) {
+      const lowerMentions = mentions.map(m => m.toLowerCase());
+      
+      if (lowerMentions.includes('everyone')) {
+        // All agents will respond
+        mentionedAgents = teamChatParticipants?.agents.map((a: any) => ({
+          id: a.id,
+          name: a.name
+        })) || [];
+      } else {
+        // Find matching agents
+        mentionedAgents = teamChatParticipants?.agents
+          .filter((a: any) => 
+            lowerMentions.some(mention => 
+              a.name.toLowerCase().includes(mention) || 
+              mention.includes(a.name.toLowerCase())
+            )
+          )
+          .map((a: any) => ({ id: a.id, name: a.name })) || [];
+      }
+    }
+
+    // Show working agents indicator if any agents were mentioned
+    if (mentionedAgents.length > 0) {
+      setWorkingAgents(mentionedAgents);
+      setIsSendingTeamMessage(true);
+    }
+    
     try {
       const result = await sendTeamMessage(activeTeamChat.id, {
         content,
         user_id: currentUser.id,
       });
 
-      // Add user message immediately
+      // Update the optimistic message with the real one
       if (result.user_message) {
-        setTeamChatMessages(prev => [...prev, {
-          id: result.user_message.id,
-          content: result.user_message.content,
-          sender: {
-            type: 'user',
-            name: currentUser.username,
-            id: currentUser.id,
-          },
-          created_at: result.user_message.created_at,
-        }]);
+        setTeamChatMessages(prev => 
+          prev.map(msg => 
+            msg.id === tempId 
+              ? {
+                  id: result.user_message.id,
+                  content: result.user_message.content,
+                  sender: {
+                    type: 'user' as const,
+                    name: currentUser.username,
+                    id: currentUser.id,
+                  },
+                  created_at: result.user_message.created_at,
+                }
+              : msg
+          )
+        );
       }
 
       // Add agent responses
@@ -358,10 +413,20 @@ function App() {
           }]);
         }
       }
+      
+      // Set acknowledgments (agents who saw but didn't respond)
+      if (result.acknowledgments && result.acknowledgments.length > 0) {
+        setAcknowledgments(result.acknowledgments);
+        // Clear acknowledgments after a few seconds
+        setTimeout(() => setAcknowledgments([]), 5000);
+      }
     } catch (error) {
       console.error('Error sending team message:', error);
+      // Remove the optimistic message on error
+      setTeamChatMessages(prev => prev.filter(msg => msg.id !== tempId));
     } finally {
       setIsSendingTeamMessage(false);
+      setWorkingAgents([]); // Clear working agents when done
     }
   };
 
@@ -485,6 +550,8 @@ function App() {
           participants={teamChatParticipants || { user: null, agents: [] }}
           onSendMessage={handleSendTeamMessage}
           isSending={isSendingTeamMessage}
+          workingAgents={workingAgents}
+          acknowledgments={acknowledgments}
         />
       ) : (
         <ChatWindow

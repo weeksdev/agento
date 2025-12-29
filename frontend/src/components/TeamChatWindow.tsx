@@ -31,6 +31,8 @@ interface TeamChatWindowProps {
   };
   onSendMessage: (content: string) => void;
   isSending?: boolean;
+  workingAgents?: Array<{id: string, name: string}>;
+  acknowledgments?: Array<{id: string, name: string}>;
 }
 
 export const TeamChatWindow = ({
@@ -40,6 +42,8 @@ export const TeamChatWindow = ({
   participants,
   onSendMessage,
   isSending = false,
+  workingAgents = [],
+  acknowledgments = [],
 }: TeamChatWindowProps) => {
   const [inputValue, setInputValue] = useState('');
   const [showParticipants, setShowParticipants] = useState(false);
@@ -81,6 +85,7 @@ export const TeamChatWindow = ({
   // Get filtered agent suggestions
   const getMentionSuggestions = () => {
     const allMentionable = [
+      { name: 'everyone', type: 'everyone' as const, description: 'Mention all agents' },
       { name: participants.user?.username || 'user', type: 'user' as const },
       ...participants.agents.map(a => ({ name: a.name || '', type: 'agent' as const, model: a.model }))
     ];
@@ -195,8 +200,9 @@ export const TeamChatWindow = ({
                   <p className="text-sm mt-2">
                     Use @mentions to talk to specific agents
                   </p>
-                  <div className="mt-4 text-sm text-gray-400">
-                    Example: "@CodeLlama can you help me with this function?"
+                  <div className="mt-4 text-sm text-gray-400 space-y-1">
+                    <div>Example: "@CodeLlama can you help me with this function?"</div>
+                    <div>Use "@everyone" to mention all agents</div>
                   </div>
                 </div>
               </div>
@@ -251,13 +257,48 @@ export const TeamChatWindow = ({
                 </div>
               ))
             )}
-            {isSending && (
+            {isSending && workingAgents.length > 0 && (
               <div className="flex gap-3 justify-start mb-4">
-                <div className="w-8 h-8 rounded-full bg-gray-300 flex items-center justify-center">
-                  <div className="animate-pulse text-gray-600">...</div>
+                <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center">
+                  <div className="flex gap-1">
+                    <div className="w-1.5 h-1.5 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                    <div className="w-1.5 h-1.5 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                    <div className="w-1.5 h-1.5 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                  </div>
                 </div>
-                <div className="bg-white border border-gray-200 rounded-lg px-4 py-2">
-                  <div className="text-gray-500 text-sm">Agent is thinking...</div>
+                <div className="bg-primary-50 border border-primary-200 rounded-lg px-4 py-2">
+                  <div className="text-gray-700 text-sm">
+                    {workingAgents.length === 1 ? (
+                      <>
+                        <span className="font-semibold text-primary-700">@{workingAgents[0].name}</span> is thinking...
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-semibold text-primary-700">
+                          {workingAgents.map((agent, idx) => (
+                            <span key={agent.id}>
+                              @{agent.name}
+                              {idx < workingAgents.length - 1 && (idx === workingAgents.length - 2 ? ' and ' : ', ')}
+                            </span>
+                          ))}
+                        </span>
+                        {' '}are thinking...
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+            {acknowledgments.length > 0 && (
+              <div className="flex justify-center mb-4">
+                <div className="bg-gray-100 border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-600">
+                  <span className="font-medium">Seen by:</span>{' '}
+                  {acknowledgments.map((agent, idx) => (
+                    <span key={agent.id}>
+                      @{agent.name}
+                      {idx < acknowledgments.length - 1 && ', '}
+                    </span>
+                  ))}
                 </div>
               </div>
             )}
@@ -279,6 +320,9 @@ export const TeamChatWindow = ({
                     {suggestion.type === 'agent' && suggestion.model && (
                       <div className="text-xs text-gray-500">{suggestion.model}</div>
                     )}
+                    {suggestion.type === 'everyone' && 'description' in suggestion && (
+                      <div className="text-xs text-gray-500">{suggestion.description}</div>
+                    )}
                   </button>
                 ))}
               </div>
@@ -290,7 +334,7 @@ export const TeamChatWindow = ({
                 value={inputValue}
                 onChange={(e) => handleInputChange(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Type @ to mention an agent..."
+                placeholder="Type @ to mention agents or @everyone for all..."
                 rows={1}
                 className="flex-1 resize-none rounded-lg border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
                 style={{
@@ -308,7 +352,7 @@ export const TeamChatWindow = ({
               </button>
             </form>
             <div className="text-xs text-gray-500 mt-2">
-              Use @AgentName to mention agents • Press Enter to send, Shift+Enter for new line
+              Use @AgentName to mention agents, @everyone for all • Press Enter to send, Shift+Enter for new line
             </div>
           </div>
         </div>

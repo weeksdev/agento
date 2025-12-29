@@ -175,30 +175,89 @@ class TeamChatService:
             user_name
         )
         
+        # Check if this is an @everyone mention
+        is_everyone_mention = 'everyone' in {m.lower() for m in mentions}
+        
         # Generate responses from mentioned agents sequentially
         agent_responses = []
+        agent_acknowledgments = []  # Track agents who saw but didn't respond
         
         for agent in mentioned_agents:
             try:
-                response = await TeamChatService._generate_agent_response(
-                    db=db,
-                    conversation_id=conversation_id,
-                    agent=agent,
-                    team_context=team_context,
-                    all_agents=all_agents,
-                    user_name=user_name
-                )
+                # For @everyone, check if agent should respond
+                should_respond = True
+                if is_everyone_mention:
+                    should_respond = await TeamChatService._should_agent_respond(
+                        db=db,
+                        conversation_id=conversation_id,
+                        agent=agent,
+                        team_context=team_context,
+                        all_agents=all_agents,
+                        user_name=user_name
+                    )
                 
-                # Save agent response
-                agent_msg_data = schemas.MessageCreate(
-                    conversation_id=conversation_id,
-                    sender_type="agent",
-                    sender_id=agent.id,
-                    content=response,
-                    role="assistant"
-                )
-                agent_msg = ConversationService.add_message(db, agent_msg_data)
-                agent_responses.append(agent_msg)
+                if should_respond:
+                    response = await TeamChatService._generate_agent_response(
+                        db=db,
+                        conversation_id=conversation_id,
+                        agent=agent,
+                        team_context=team_context,
+                        all_agents=all_agents,
+                        user_name=user_name
+                    )
+                    
+                    # Save agent response
+                    agent_msg_data = schemas.MessageCreate(
+                        conversation_id=conversation_id,
+                        sender_type="agent",
+                        sender_id=agent.id,
+                        content=response,
+                        role="assistant"
+                    )
+                    agent_msg = ConversationService.add_message(db, agent_msg_data)
+                    agent_responses.append(agent_msg)
+                    
+                    # Check for agent-to-agent mentions in the response
+                    response_mentions = MessageParser.extract_mentions(response)
+                    if response_mentions:
+                        mentioned_by_agent = MessageParser.resolve_agent_mentions(
+                            response_mentions, conversation_id, db
+                        )
+                        # Filter out agents who already responded and the responding agent itself
+                        responding_agent_ids = {msg.sender_id for msg in agent_responses}
+                        new_mentions = [a for a in mentioned_by_agent 
+                                      if a.id not in responding_agent_ids and a.id != agent.id]
+                        
+                        # Generate responses from newly mentioned agents
+                        for mentioned_agent in new_mentions:
+                            try:
+                                follow_up = await TeamChatService._generate_agent_response(
+                                    db=db,
+                                    conversation_id=conversation_id,
+                                    agent=mentioned_agent,
+                                    team_context=team_context,
+                                    all_agents=all_agents,
+                                    user_name=user_name
+                                )
+                                
+                                follow_up_msg_data = schemas.MessageCreate(
+                                    conversation_id=conversation_id,
+                                    sender_type="agent",
+                                    sender_id=mentioned_agent.id,
+                                    content=follow_up,
+                                    role="assistant"
+                                )
+                                follow_up_msg = ConversationService.add_message(db, follow_up_msg_data)
+                                agent_responses.append(follow_up_msg)
+                            except Exception as e:
+                                print(f"Error in follow-up response from {mentioned_agent.name}: {e}")
+                                continue
+                else:
+                    # Agent acknowledged but chose not to respond
+                    agent_acknowledgments.append({
+                        "id": str(agent.id),
+                        "name": agent.name
+                    })
                 
             except Exception as e:
                 print(f"Error generating response from {agent.name}: {e}")
@@ -208,7 +267,8 @@ class TeamChatService:
         return {
             "user_message": user_msg,
             "agent_responses": agent_responses,
-            "mentioned_agents": [{"id": str(a.id), "name": a.name} for a in mentioned_agents]
+            "mentioned_agents": [{"id": str(a.id), "name": a.name} for a in mentioned_agents],
+            "acknowledgments": agent_acknowledgments
         }
     
     @staticmethod
@@ -224,6 +284,86 @@ class TeamChatService:
         
         agent_ids = [p.participant_id for p in participants]
         return db.query(models.Agent).filter(models.Agent.id.in_(agent_ids)).all()
+    
+    @staticmethod
+    async def _should_agent_respond(
+        db: Session,
+        conversation_id: UUID,
+        agent: models.Agent,
+        team_context: str,
+        all_agents: List[models.Agent],
+        user_name: str
+    ) -> bool:
+        """
+        Determine if an agent should respond to an @everyone mention.
+        
+        Args:
+            db: Database session
+            conversation_id: Conversation UUID
+            agent: Agent to check
+            team_context: Team context string
+            all_agents: All agents in the team
+            user_name: Username
+            
+        Returns:
+            True if agent should respond, False if they should just acknowledge
+        """
+        # Get recent conversation history
+        messages = db.query(models.Message).filter(
+            models.Message.conversation_id == conversation_id
+        ).order_by(models.Message.created_at.desc()).limit(5).all()
+        messages = list(reversed(messages))
+        
+        # Build abbreviated history
+        history_text = []
+        for msg in messages:
+            if msg.sender_type == "user":
+                sender_name = user_name
+            elif msg.sender_type == "agent":
+                sender_agent = db.query(models.Agent).filter(
+                    models.Agent.id == msg.sender_id
+                ).first()
+                sender_name = sender_agent.name if sender_agent else "Agent"
+            else:
+                sender_name = "System"
+            history_text.append(f"@{sender_name}: {msg.content}")
+        
+        history_summary = "\n".join(history_text)
+        
+        # Ask agent if they should respond
+        decision_prompt = f"""Based on your role and expertise, should you respond to this team conversation?
+
+Your Role: {agent.system_prompt or "You are a helpful AI assistant."}
+
+Recent Conversation:
+{history_summary}
+
+Instructions:
+- You were mentioned via @everyone (meaning all agents were notified)
+- Only respond if you have something USEFUL and RELEVANT to add based on your expertise
+- If the topic is outside your expertise or others have covered it well, you can skip
+- Respond with ONLY "YES" or "NO" followed by a brief reason (one sentence)
+
+Format: YES/NO - reason
+Example: "NO - This is outside my area of expertise as a code reviewer"
+Example: "YES - I can provide security insights on this authentication approach"
+"""
+        
+        try:
+            response = await llm_client.chat(
+                messages=[{"role": "user", "content": decision_prompt}],
+                model=agent.model,
+                temperature=0.3,
+                max_tokens=100
+            )
+            
+            decision = response.choices[0].message.content.strip().upper()
+            return decision.startswith("YES")
+            
+        except Exception as e:
+            print(f"Error in should_respond check for {agent.name}: {e}")
+            # Default to responding if check fails
+            return True
     
     @staticmethod
     async def _generate_agent_response(
@@ -284,6 +424,8 @@ class TeamChatService:
 
 Current Situation:
 You (@{agent.name}) have been mentioned and should respond to the conversation above.
+Provide your response directly - you don't need to @mention anyone unless you specifically need input from another team member.
+Only use @mentions when you're asking a question or requesting help from specific agents or the user.
 """
         
         # Prepare messages for LLM

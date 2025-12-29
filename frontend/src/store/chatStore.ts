@@ -41,9 +41,16 @@ export const useChatStore = create<ChatState>((set) => ({
   setMessages: (messages) => set({ messages }),
   
   addMessage: (message) =>
-    set((state) => ({
-      messages: [...state.messages, message],
-    })),
+    set((state) => {
+      // Check if message already exists to prevent duplicates
+      const messageExists = state.messages.some((m) => m.id === message.id);
+      if (messageExists) {
+        return state; // Don't update if message already exists
+      }
+      return {
+        messages: [...state.messages, message],
+      };
+    }),
   
   appendStreamingToken: (token) =>
     set((state) => ({

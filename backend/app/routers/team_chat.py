@@ -62,11 +62,22 @@ async def send_team_message(
     """
     Send a message in a team chat.
     
-    Use @agent_name to mention specific agents. Only mentioned agents will respond.
+    Use @mentions to communicate with agents:
+    - "@AgentName" - Mention specific agents (they will always respond)
+    - "@everyone" - Mention all agents (they can choose to respond if relevant)
+    - Agent-to-agent: If an agent @mentions another agent in their response, that agent will also respond
+    
     Examples:
-    - "@CodeLlama help me with this function"
-    - "@CodeLlama @DeepSeek what do you both think?"
-    - "Just sharing an update" (no mentions = no agent responses)
+    - "@CodeLlama help me with this function" → CodeLlama responds
+    - "@everyone what do you think?" → All agents evaluate if they should respond
+    - "@CodeLlama @DeepSeek compare approaches" → Both respond
+    - "Just sharing an update" → No mentions = no agent responses
+    
+    Returns:
+    - user_message: The saved user message
+    - agent_responses: Messages from agents who responded
+    - mentioned_agents: List of agents that were mentioned
+    - acknowledgments: Agents who saw @everyone but chose not to respond
     """
     try:
         result = await TeamChatService.process_team_message(
@@ -93,7 +104,8 @@ async def send_team_message(
                 }
                 for msg in result["agent_responses"]
             ],
-            "mentioned_agents": result.get("mentioned_agents", [])
+            "mentioned_agents": result.get("mentioned_agents", []),
+            "acknowledgments": result.get("acknowledgments", [])
         }
     except ValueError as e:
         raise HTTPException(

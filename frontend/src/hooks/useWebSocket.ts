@@ -14,6 +14,7 @@ export const useWebSocket = (conversationId: string | null, options: UseWebSocke
   const [isConnected, setIsConnected] = useState(false);
   const ws = useRef<WebSocket | null>(null);
   const reconnectTimeout = useRef<NodeJS.Timeout>();
+  const shouldReconnect = useRef(true);
   
   // Store callbacks in refs to avoid recreating connect function
   const onMessageRef = useRef(options.onMessage);
@@ -31,6 +32,8 @@ export const useWebSocket = (conversationId: string | null, options: UseWebSocke
 
   const connect = useCallback(() => {
     if (!conversationId) return;
+
+    shouldReconnect.current = true; // Enable reconnection when connecting
 
     try {
       const wsUrl = `${WS_BASE_URL}/ws/${conversationId}`;
@@ -61,11 +64,13 @@ export const useWebSocket = (conversationId: string | null, options: UseWebSocke
         setIsConnected(false);
         onDisconnectRef.current?.();
 
-        // Attempt to reconnect after 3 seconds
-        reconnectTimeout.current = setTimeout(() => {
-          console.log('Attempting to reconnect...');
-          connect();
-        }, 3000);
+        // Attempt to reconnect after 3 seconds only if we should reconnect
+        if (shouldReconnect.current) {
+          reconnectTimeout.current = setTimeout(() => {
+            console.log('Attempting to reconnect...');
+            connect();
+          }, 3000);
+        }
       };
     } catch (error) {
       console.error('Error creating WebSocket:', error);
@@ -73,6 +78,7 @@ export const useWebSocket = (conversationId: string | null, options: UseWebSocke
   }, [conversationId]); // Only depend on conversationId
 
   const disconnect = useCallback(() => {
+    shouldReconnect.current = false; // Disable reconnection when explicitly disconnecting
     if (reconnectTimeout.current) {
       clearTimeout(reconnectTimeout.current);
     }

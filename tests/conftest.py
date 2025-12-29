@@ -72,3 +72,24 @@ def clear_memory_store():
     memory_tools._agent_memories.clear()
     yield
     memory_tools._agent_memories.clear()
+
+
+@pytest.fixture(scope="function")
+def db_session():
+    """Create a test database session."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.database import Base
+    
+    # Create in-memory SQLite database for testing
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    
+    SessionLocal = sessionmaker(bind=engine)
+    session = SessionLocal()
+    
+    try:
+        yield session
+    finally:
+        session.close()
+        Base.metadata.drop_all(engine)

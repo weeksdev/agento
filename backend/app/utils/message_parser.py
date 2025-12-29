@@ -34,6 +34,7 @@ class MessageParser:
     ) -> List[Agent]:
         """
         Resolve @mentions to actual Agent objects in the conversation.
+        Supports @everyone to mention all agents.
         
         Args:
             mentions: Set of mentioned names
@@ -60,9 +61,14 @@ class MessageParser:
         # Get agents by ID
         agents = db.query(Agent).filter(Agent.id.in_(agent_ids)).all()
         
+        # Check for @everyone mention
+        mention_lower = {m.lower() for m in mentions}
+        if 'everyone' in mention_lower:
+            # Return all agents in the conversation
+            return agents
+        
         # Match mentions to agent names (case-insensitive)
         mentioned_agents = []
-        mention_lower = {m.lower() for m in mentions}
         
         for agent in agents:
             # Check for exact match or fuzzy match
@@ -149,13 +155,21 @@ Team Members:
 - @{user_name} - The user who leads this team
 {agent_list}
 
+How @mentions Work:
+- @everyone - Special mention that notifies ALL agents in this team (not just one person)
+- @AgentName - Mentions a specific agent by name (e.g., @{agents[0].name if agents else 'Agent'})
+- @{user_name} - Mentions the user
+- When you use @mentions in your responses, you're directing your message to specific team members
+- Only use @everyone if you genuinely need input from all agents, not as a general greeting
+
 Team Chat Guidelines:
-- You were mentioned by name, so you should respond
-- Be concise and collaborative
-- You can @mention other team members if you need their input
+- You were mentioned, so you should provide a relevant response
+- Be concise and collaborative - this is a team environment
+- You can @mention specific team members if you need their input on something
 - Build on what others have said when relevant
-- If something is outside your expertise, suggest who might help better
+- If something is outside your expertise, @mention who might help better
 - Keep responses focused and professional
+- Don't overuse @everyone - only use it when you truly need everyone's attention
 """
         return context
 
