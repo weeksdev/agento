@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Send, Users } from 'lucide-react';
+import { AgentActivityPanel, type AgentActivity } from './AgentActivityPanel';
 
 interface TeamMessage {
   id: string;
@@ -21,6 +22,13 @@ interface Participant {
   type: 'user' | 'agent';
 }
 
+interface SystemNotification {
+  id: string;
+  type: string;
+  content: string;
+  timestamp: string;
+}
+
 interface TeamChatWindowProps {
   conversationId: string;
   conversationTitle: string;
@@ -33,6 +41,14 @@ interface TeamChatWindowProps {
   isSending?: boolean;
   workingAgents?: Array<{id: string, name: string}>;
   acknowledgments?: Array<{id: string, name: string}>;
+  needsApproval?: boolean;
+  pendingMentions?: Array<{id: string, name: string}>;
+  turnCount?: number;
+  onApprove?: () => void;
+  onDeny?: () => void;
+  systemNotifications?: SystemNotification[];
+  onClearNotification?: (id: string) => void;
+  agentActivities?: AgentActivity[];
 }
 
 export const TeamChatWindow = ({
@@ -44,6 +60,14 @@ export const TeamChatWindow = ({
   isSending = false,
   workingAgents = [],
   acknowledgments = [],
+  needsApproval = false,
+  pendingMentions = [],
+  turnCount = 0,
+  onApprove,
+  onDeny,
+  systemNotifications = [],
+  onClearNotification,
+  agentActivities = [],
 }: TeamChatWindowProps) => {
   const [inputValue, setInputValue] = useState('');
   const [showParticipants, setShowParticipants] = useState(false);
@@ -56,7 +80,21 @@ export const TeamChatWindow = ({
   // Auto-scroll to bottom when messages change
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, systemNotifications]);
+
+  // Auto-clear old system notifications after 10 seconds
+  useEffect(() => {
+    if (systemNotifications.length > 0 && onClearNotification) {
+      const timer = setTimeout(() => {
+        const oldestNotification = systemNotifications[0];
+        if (oldestNotification) {
+          onClearNotification(oldestNotification.id);
+        }
+      }, 10000);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [systemNotifications, onClearNotification]);
 
   // Handle @mention detection
   const handleInputChange = (value: string) => {
@@ -187,6 +225,9 @@ export const TeamChatWindow = ({
         </div>
       </div>
 
+      {/* Agent Activity Panel */}
+      <AgentActivityPanel activities={agentActivities} />
+
       <div className="flex flex-1 overflow-hidden">
         {/* Messages Area */}
         <div className="flex-1 flex flex-col">
@@ -259,18 +300,18 @@ export const TeamChatWindow = ({
             )}
             {isSending && workingAgents.length > 0 && (
               <div className="flex gap-3 justify-start mb-4">
-                <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center flex-shrink-0">
                   <div className="flex gap-1">
                     <div className="w-1.5 h-1.5 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
                     <div className="w-1.5 h-1.5 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
                     <div className="w-1.5 h-1.5 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
                   </div>
                 </div>
-                <div className="bg-primary-50 border border-primary-200 rounded-lg px-4 py-2">
+                <div className="bg-primary-50 border border-primary-200 rounded-lg px-4 py-2 shadow-sm">
                   <div className="text-gray-700 text-sm">
                     {workingAgents.length === 1 ? (
                       <>
-                        <span className="font-semibold text-primary-700">@{workingAgents[0].name}</span> is thinking...
+                        <span className="font-semibold text-primary-700">@{workingAgents[0].name}</span> is working on a response...
                       </>
                     ) : (
                       <>
@@ -282,23 +323,76 @@ export const TeamChatWindow = ({
                             </span>
                           ))}
                         </span>
-                        {' '}are thinking...
+                        {' '}are working on responses...
                       </>
                     )}
                   </div>
                 </div>
               </div>
             )}
-            {acknowledgments.length > 0 && (
+            
+            {/* System Notifications (opt-outs, opt-ins, etc.) */}
+            {systemNotifications.map((notification) => (
+              <div 
+                key={notification.id} 
+                className="flex justify-center mb-2 animate-fade-in"
+              >
+                <div className={`rounded-full px-3 py-1 text-xs shadow-sm transition-all duration-300 ${
+                  notification.type === 'opt-out' 
+                    ? 'bg-gray-50 text-gray-500 border border-gray-200' 
+                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                }`}>
+                  <span className="flex items-center gap-1.5">
+                    {notification.type === 'opt-out' ? (
+                      <span className="text-gray-400">○</span>
+                    ) : (
+                      <span className="text-emerald-500">●</span>
+                    )}
+                    <span className="italic">{notification.content}</span>
+                  </span>
+                </div>
+              </div>
+            ))}
+            {needsApproval && (
               <div className="flex justify-center mb-4">
-                <div className="bg-gray-100 border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-600">
-                  <span className="font-medium">Seen by:</span>{' '}
-                  {acknowledgments.map((agent, idx) => (
-                    <span key={agent.id}>
-                      @{agent.name}
-                      {idx < acknowledgments.length - 1 && ', '}
-                    </span>
-                  ))}
+                <div className="bg-amber-50 border-2 border-amber-400 rounded-lg p-4 max-w-md">
+                  <div className="flex items-start gap-3">
+                    <div className="text-2xl">⏸️</div>
+                    <div className="flex-1">
+                      <div className="font-semibold text-amber-900 mb-1">
+                        Conversation Paused ({turnCount} turns)
+                      </div>
+                      <div className="text-sm text-amber-800 mb-3">
+                        The agents have been conversing for {turnCount} turns. 
+                        {pendingMentions.length > 0 && (
+                          <>
+                            {' '}<span className="font-medium">
+                              {pendingMentions.map((m, idx) => (
+                                <span key={m.id}>
+                                  @{m.name}
+                                  {idx < pendingMentions.length - 1 && ', '}
+                                </span>
+                              ))}
+                            </span> {pendingMentions.length === 1 ? 'wants' : 'want'} to continue.
+                          </>
+                        )}
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={onApprove}
+                          className="flex-1 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                        >
+                          Continue (25 more turns)
+                        </button>
+                        <button
+                          onClick={onDeny}
+                          className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                        >
+                          Stop Here
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}

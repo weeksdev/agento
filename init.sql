@@ -7,3 +7,4 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- Database is now ready for SQLAlchemy to create tables
 
 
+

@@ -105,7 +105,10 @@ async def send_team_message(
                 for msg in result["agent_responses"]
             ],
             "mentioned_agents": result.get("mentioned_agents", []),
-            "acknowledgments": result.get("acknowledgments", [])
+            "acknowledgments": result.get("acknowledgments", []),
+            "turn_count": result.get("turn_count", 0),
+            "needs_approval": result.get("needs_approval", False),
+            "pending_mentions": result.get("pending_mentions", [])
         }
     except ValueError as e:
         raise HTTPException(

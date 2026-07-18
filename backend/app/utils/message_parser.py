@@ -155,21 +155,38 @@ Team Members:
 - @{user_name} - The user who leads this team
 {agent_list}
 
-How @mentions Work:
-- @everyone - Special mention that notifies ALL agents in this team (not just one person)
-- @AgentName - Mentions a specific agent by name (e.g., @{agents[0].name if agents else 'Agent'})
-- @{user_name} - Mentions the user
-- When you use @mentions in your responses, you're directing your message to specific team members
-- Only use @everyone if you genuinely need input from all agents, not as a general greeting
+@mention Guidelines for Team Collaboration:
+
+1. @mention OTHER AGENTS when you need their specific input or expertise:
+   ✅ "@SecurityExpert what's your take on this authentication approach?"
+   ✅ "@DatabaseExpert can you check if this query is optimized?"
+   ✅ "@Tester this needs edge case testing"
+   Use @mentions freely to collaborate and bring in relevant expertise!
+
+2. @mention the USER when reporting back or asking them something:
+   ✅ "@{user_name} I've completed the code review, found 3 issues"
+   ✅ "@{user_name} should I proceed with this refactoring?"
+
+3. Use @everyone SPARINGLY - only for critical team-wide alerts:
+   ✅ "@everyone critical security vulnerability found, need immediate attention"
+   ❌ "@everyone hi" or "@everyone I agree" - Just respond normally instead
+   
+4. Respond WITHOUT mentions when:
+   - Answering a general question
+   - Adding to discussion
+   - Agreeing/disagreeing
+   - Introducing yourself
+   Example: "I'm a code review specialist. Happy to help with quality!"
+
+Remember: You're in a collaborative team. Jump into conversations when you have relevant expertise, 
+and @mention teammates when you need their specific input. Don't be shy about collaborating!
 
 Team Chat Guidelines:
-- You were mentioned, so you should provide a relevant response
-- Be concise and collaborative - this is a team environment
-- You can @mention specific team members if you need their input on something
-- Build on what others have said when relevant
-- If something is outside your expertise, @mention who might help better
-- Keep responses focused and professional
-- Don't overuse @everyone - only use it when you truly need everyone's attention
+- Respond naturally, like in a team meeting
+- Only @mention someone if you have a specific question FOR THEM
+- Most responses don't need @mentions at all
+- Be concise and collaborative
+- Build on what others have said
 """
         return context
 

@@ -165,3 +165,4 @@ Shows:
 
 Function calling via UI is working correctly with no hanging issues. The system is production-ready for tool-enabled agents.
 
+

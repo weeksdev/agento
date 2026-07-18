@@ -57,6 +57,11 @@ function App() {
   const [isSendingTeamMessage, setIsSendingTeamMessage] = useState(false);
   const [workingAgents, setWorkingAgents] = useState<Array<{id: string, name: string}>>([]);
   const [acknowledgments, setAcknowledgments] = useState<Array<{id: string, name: string}>>([]);
+  const [needsApproval, setNeedsApproval] = useState(false);
+  const [pendingMentions, setPendingMentions] = useState<Array<{id: string, name: string}>>([]);
+  const [turnCount, setTurnCount] = useState(0);
+  const [teamSystemNotifications, setTeamSystemNotifications] = useState<Array<{id: string, type: string, content: string, timestamp: string}>>([]);
+  const [agentActivities, setAgentActivities] = useState<Map<string, {id: string, name: string, status: 'thinking' | 'using_tool' | 'idle', toolName?: string, lastUpdate: number}>>(new Map());
   const loadedConversationId = useRef<string | null>(null);
 
   // Fetch agents
@@ -110,6 +115,30 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversation?.id, messagesLoaded]); // Trigger when ID changes or data loads
 
+  // Auto-clear stale agent activities every second
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const now = Date.now();
+      const staleTimeout = 30000; // 30 seconds
+      
+      setAgentActivities(prev => {
+        const updated = new Map(prev);
+        let hasChanges = false;
+        
+        for (const [id, activity] of updated.entries()) {
+          if (activity.status !== 'idle' && now - activity.lastUpdate > staleTimeout) {
+            updated.set(id, { ...activity, status: 'idle' });
+            hasChanges = true;
+          }
+        }
+        
+        return hasChanges ? updated : prev;
+      });
+    }, 1000); // Check every second
+    
+    return () => clearInterval(interval);
+  }, []);
+
   // WebSocket message handler
   const handleWebSocketMessage = useCallback(
     (message: WSMessage) => {
@@ -117,16 +146,145 @@ function App() {
 
       switch (message.type) {
         case 'message':
+          // Handle messages for both 1-on-1 and team chat
           if (message.content) {
-            addMessage({
-              id: message.message_id!,
-              conversation_id: activeConversation!.id,
-              sender_type: message.sender_type as any,
-              sender_id: message.sender_id || undefined,
-              role: message.role as any,
-              content: message.content,
-              created_at: message.created_at!,
+            if (activeTeamChat) {
+              // Team chat message - check for duplicates
+              setTeamChatMessages(prev => {
+                const msgId = message.message_id || (message as any).id;
+                // Check for duplicates by ID, content, and timestamp
+                const exists = prev.some(m => 
+                  m.id === msgId || 
+                  (m.content === message.content && 
+                   m.sender.id === message.sender_id &&
+                   Math.abs(new Date(m.created_at).getTime() - new Date(message.created_at || '').getTime()) < 1000)
+                );
+                if (exists) {
+                  console.log('Duplicate message detected, skipping:', msgId);
+                  return prev; // Skip if already exists
+                }
+                
+                const agent = teamChatParticipants?.agents.find((a: any) => a.id === message.sender_id);
+                return [...prev, {
+                  id: msgId!,
+                  content: message.content,
+                  sender: {
+                    type: message.sender_type as any,
+                    name: (message as any).agent_name || agent?.name || 'Agent',
+                    id: message.sender_id || '',
+                    model: agent?.model,
+                  },
+                  created_at: message.created_at!,
+                }];
+              });
+              
+              // Mark the agent as idle when they finish sending a message
+              if (message.sender_type === 'agent' && message.sender_id) {
+                setAgentActivities(prev => {
+                  const updated = new Map(prev);
+                  const existingActivity = updated.get(message.sender_id!);
+                  if (existingActivity) {
+                    updated.set(message.sender_id!, {
+                      ...existingActivity,
+                      status: 'idle',
+                      lastUpdate: Date.now()
+                    });
+                  }
+                  return updated;
+                });
+                // Also clear workingAgents
+                setWorkingAgents([]);
+              }
+            } else if (activeConversation) {
+              // 1-on-1 chat message
+              addMessage({
+                id: message.message_id!,
+                conversation_id: activeConversation.id,
+                sender_type: message.sender_type as any,
+                sender_id: message.sender_id || undefined,
+                role: message.role as any,
+                content: message.content,
+                created_at: message.created_at!,
+              });
+            }
+          }
+          break;
+
+        case 'agent_working':
+          // Show which agent is currently working in team chat
+          if (activeTeamChat && (message as any).agent_name) {
+            setWorkingAgents([{
+              id: (message as any).agent_id,
+              name: (message as any).agent_name
+            }]);
+            // Also update agent activities
+            setAgentActivities(prev => {
+              const updated = new Map(prev);
+              updated.set((message as any).agent_id, {
+                id: (message as any).agent_id,
+                name: (message as any).agent_name,
+                status: 'thinking',
+                lastUpdate: Date.now()
+              });
+              return updated;
             });
+          }
+          break;
+
+        case 'agent_using_tool':
+          // Agent is using a tool
+          if (activeTeamChat && (message as any).agent_name) {
+            setAgentActivities(prev => {
+              const updated = new Map(prev);
+              updated.set((message as any).agent_id, {
+                id: (message as any).agent_id,
+                name: (message as any).agent_name,
+                status: 'using_tool',
+                toolName: (message as any).tool_name,
+                lastUpdate: Date.now()
+              });
+              return updated;
+            });
+          }
+          break;
+
+        case 'agent_tool_complete':
+          // Agent finished using a tool, back to thinking
+          if (activeTeamChat && (message as any).agent_name) {
+            setAgentActivities(prev => {
+              const updated = new Map(prev);
+              updated.set((message as any).agent_id, {
+                id: (message as any).agent_id,
+                name: (message as any).agent_name,
+                status: 'thinking',
+                lastUpdate: Date.now()
+              });
+              return updated;
+            });
+          }
+          break;
+
+        case 'agent_opt_in':
+          // Agent opted to respond to unmentioned message
+          if (activeTeamChat && (message as any).agent_name) {
+            setTeamSystemNotifications(prev => [...prev, {
+              id: `opt-in-${(message as any).agent_id}-${Date.now()}`,
+              type: 'opt-in',
+              content: `@${(message as any).agent_name} is joining the conversation`,
+              timestamp: new Date().toISOString()
+            }]);
+          }
+          break;
+
+        case 'agent_opt_out':
+          // Agent opted not to respond
+          if (activeTeamChat && (message as any).agent_name) {
+            setTeamSystemNotifications(prev => [...prev, {
+              id: `opt-out-${(message as any).agent_id}-${Date.now()}`,
+              type: 'opt-out',
+              content: `@${(message as any).agent_name} opted not to respond`,
+              timestamp: new Date().toISOString()
+            }]);
           }
           break;
 
@@ -152,6 +310,8 @@ function App() {
     },
     [
       activeConversation,
+      activeTeamChat,
+      teamChatParticipants,
       addMessage,
       appendStreamingToken,
       completeStreamingMessage,
@@ -168,8 +328,9 @@ function App() {
     console.log('Disconnected from WebSocket');
   }, []);
 
-  // WebSocket connection
-  useWebSocket(activeConversation?.id || null, {
+  // WebSocket connection - connect to either 1-on-1 or team chat
+  const wsConversationId = activeConversation?.id || activeTeamChat?.id || null;
+  useWebSocket(wsConversationId, {
     onMessage: handleWebSocketMessage,
     onConnect: handleWebSocketConnect,
     onDisconnect: handleWebSocketDisconnect,
@@ -394,23 +555,35 @@ function App() {
         );
       }
 
-      // Add agent responses
+      // Agent responses come via WebSocket now, so we only add them if WebSocket didn't deliver them
+      // Check for any responses that might not have been received via WebSocket
       if (result.agent_responses) {
         for (const agentResp of result.agent_responses) {
-          // Find agent info
           const agent = teamChatParticipants?.agents.find((a: any) => a.id === agentResp.sender_id);
           
-          setTeamChatMessages(prev => [...prev, {
-            id: agentResp.id,
-            content: agentResp.content,
-            sender: {
-              type: 'agent',
-              name: agent?.name || 'Agent',
-              id: agentResp.sender_id,
-              model: agent?.model,
-            },
-            created_at: agentResp.created_at,
-          }]);
+          // Use functional update to check against CURRENT state, not stale closure
+          setTeamChatMessages(prev => {
+            // Check if this message already exists (came via WebSocket)
+            const messageExists = prev.some(msg => msg.id === agentResp.id);
+            if (messageExists) {
+              console.log('API response message already in state (from WebSocket), skipping:', agentResp.id);
+              return prev; // Already have it from WebSocket
+            }
+            
+            // Fallback: add the message if WebSocket didn't deliver it
+            console.log('Adding message from API response (WebSocket did not deliver):', agentResp.id);
+            return [...prev, {
+              id: agentResp.id,
+              content: agentResp.content,
+              sender: {
+                type: 'agent',
+                name: agent?.name || 'Agent',
+                id: agentResp.sender_id,
+                model: agent?.model,
+              },
+              created_at: agentResp.created_at,
+            }];
+          });
         }
       }
       
@@ -420,6 +593,17 @@ function App() {
         // Clear acknowledgments after a few seconds
         setTimeout(() => setAcknowledgments([]), 5000);
       }
+      
+      // Check if conversation needs approval to continue
+      if (result.needs_approval) {
+        setNeedsApproval(true);
+        setPendingMentions(result.pending_mentions || []);
+        setTurnCount(result.turn_count || 0);
+      } else {
+        setNeedsApproval(false);
+        setPendingMentions([]);
+        setTurnCount(0);
+      }
     } catch (error) {
       console.error('Error sending team message:', error);
       // Remove the optimistic message on error
@@ -428,6 +612,76 @@ function App() {
       setIsSendingTeamMessage(false);
       setWorkingAgents([]); // Clear working agents when done
     }
+  };
+  
+  const handleApproveAgentConversation = async () => {
+    if (!activeTeamChat || !currentUser || pendingMentions.length === 0) return;
+    
+    setNeedsApproval(false);
+    setIsSendingTeamMessage(true);
+    setWorkingAgents(pendingMentions);
+    
+    try {
+      // Continue the agent conversation
+      const continueMessage = `[System: User approved ${pendingMentions.map(m => '@' + m.name).join(', ')} to continue the conversation]`;
+      
+      const result = await sendTeamMessage(activeTeamChat.id, {
+        content: continueMessage,
+        user_id: currentUser.id,
+      });
+      
+      // Agent responses come via WebSocket now
+      // Only add if not already received via WebSocket
+      if (result.agent_responses) {
+        for (const agentResp of result.agent_responses) {
+          const agent = teamChatParticipants?.agents.find((a: any) => a.id === agentResp.sender_id);
+          
+          // Use functional update to check against CURRENT state
+          setTeamChatMessages(prev => {
+            const messageExists = prev.some(msg => msg.id === agentResp.id);
+            if (messageExists) {
+              console.log('Approval: message already in state (from WebSocket), skipping:', agentResp.id);
+              return prev;
+            }
+            
+            console.log('Approval: adding message from API response:', agentResp.id);
+            return [...prev, {
+              id: agentResp.id,
+              content: agentResp.content,
+              sender: {
+                type: 'agent',
+                name: agent?.name || 'Agent',
+                id: agentResp.sender_id,
+                model: agent?.model,
+              },
+              created_at: agentResp.created_at,
+            }];
+          });
+        }
+      }
+      
+      // Check again if still needs approval
+      if (result.needs_approval) {
+        setNeedsApproval(true);
+        setPendingMentions(result.pending_mentions || []);
+        setTurnCount(result.turn_count || 0);
+      } else {
+        setPendingMentions([]);
+        setTurnCount(0);
+      }
+    } catch (error) {
+      console.error('Error continuing team conversation:', error);
+    } finally {
+      setIsSendingTeamMessage(false);
+      setWorkingAgents([]);
+    }
+  };
+  
+  const handleDenyAgentConversation = () => {
+    // User denied - just clear the state and stop the conversation
+    setNeedsApproval(false);
+    setPendingMentions([]);
+    setTurnCount(0);
   };
 
   if (!isInitialized) {
@@ -552,6 +806,14 @@ function App() {
           isSending={isSendingTeamMessage}
           workingAgents={workingAgents}
           acknowledgments={acknowledgments}
+          needsApproval={needsApproval}
+          pendingMentions={pendingMentions}
+          turnCount={turnCount}
+          onApprove={handleApproveAgentConversation}
+          onDeny={handleDenyAgentConversation}
+          systemNotifications={teamSystemNotifications}
+          onClearNotification={(id) => setTeamSystemNotifications(prev => prev.filter(n => n.id !== id))}
+          agentActivities={Array.from(agentActivities.values())}
         />
       ) : (
         <ChatWindow
